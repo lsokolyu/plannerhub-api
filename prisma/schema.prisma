@@ -1,0 +1,102 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  user
+  admin
+}
+
+enum Priority {
+  low
+  medium
+  high
+}
+
+enum Status {
+  pending
+  in_progress
+  completed
+}
+
+enum PeakEnergyPeriod {
+  morning
+  afternoon
+  evening
+}
+
+model User {
+  id           Int              @id @default(autoincrement())
+  username     String
+  email        String           @unique
+  passwordHash String           @map("password_hash")
+  role         Role             @default(user)
+  createdAt    DateTime         @default(now()) @map("created_at")
+  updatedAt    DateTime         @updatedAt @map("updated_at")
+  tasks        Task[]
+  schedules    Schedule[]
+  preferences  UserPreferences?
+
+  @@map("users")
+}
+
+model Task {
+  id               Int            @id @default(autoincrement())
+  userId           Int            @map("user_id")
+  title            String
+  description      String?
+  priority         Priority       @default(medium)
+  status           Status         @default(pending)
+  dueDate          DateTime?      @map("due_date") @db.Date
+  estimatedMinutes Int?           @map("estimated_minutes")
+  createdAt        DateTime       @default(now()) @map("created_at")
+  user             User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scheduleItems    ScheduleItem[]
+
+  @@map("tasks")
+}
+
+model Schedule {
+  id        Int            @id @default(autoincrement())
+  userId    Int            @map("user_id")
+  date      DateTime       @db.Date
+  createdAt DateTime       @default(now()) @map("created_at")
+  updatedAt DateTime       @updatedAt @map("updated_at")
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items     ScheduleItem[]
+
+  @@unique([userId, date])
+  @@map("schedules")
+}
+
+model UserPreferences {
+  id               Int              @id @default(autoincrement())
+  userId           Int              @unique @map("user_id")
+  workStart        String           @map("work_start") // stored as "HH:MM"
+  workEnd          String           @map("work_end")
+  peakEnergyPeriod PeakEnergyPeriod @default(morning) @map("peak_energy_period")
+  breakDuration    Int              @default(10) @map("break_duration")
+  createdAt        DateTime         @default(now()) @map("created_at")
+  updatedAt        DateTime         @updatedAt @map("updated_at")
+  user             User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_preferences")
+}
+
+model ScheduleItem {
+  id         Int      @id @default(autoincrement())
+  scheduleId Int      @map("schedule_id")
+  taskId     Int      @map("task_id")
+  startTime  String   @map("start_time") // "HH:MM"
+  duration   Int
+  position   Int
+  schedule   Schedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  task       Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@map("schedule_items")
+}
